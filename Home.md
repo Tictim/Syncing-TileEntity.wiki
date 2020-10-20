@@ -126,7 +126,9 @@ boolean isRemote = world.isRemote;
 ```
 그리고 아이템과 상호작용하는 코드도 잊지 맙시다. 어차피 아이템의 정보는 클라이언트로 전송해주면 되니, 굳이 클라이언트 측에서 정보를 손댈 이유는 없습니다.
 ```java
-@Override public ActionResultType onBlockActivated(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit){
+@Override public ActionResultType onBlockActivated(
+        BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit
+){
     if(!world.isRemote){ // 새 코드
         TileEntity te = world.getTileEntity(pos);
         if(te instanceof RainbowFountainTileEntity){
