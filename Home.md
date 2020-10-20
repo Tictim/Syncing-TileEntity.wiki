@@ -99,7 +99,7 @@ _(주의: 매우 단순화된 이미지!!!!!)_
 
 이제 우리는 이전의 코드에서 놓친 부분에 대해 알았습니다. 하지만 저것들을 어떻게 고쳐야 할까요? 다른 상황이었다면 서버와 클라이언트 간 통신을 담당하는 패킷을 정의해야 하겠지만, 다행히도 타일엔티티는 정보를 전송하는 자체 수단을 가지고 있습니다. 자세한 것들은 다음 챕터에서 계속되니 너무 조급해하지 마세요.
 
-# 타일엔티티에서의 서버-클라이언트 간 데이터 동기화
+# 구현
 
 [sync.png]
 
@@ -108,6 +108,45 @@ _(주의: 매우 단순화된 이미지!!!!!)_
 1. **타일엔티티의 정보를 계산하거나 외부와 상호작용하는 코드는 서버에서만 작동해야 합니다.**
 2. **서버의 객체에서 변경된 정보는 클라이언트로 전송되어야 합니다.**
 
+첫 번째부터 차근차근 가 봅시다!
 
+## 사이드에 따른 작업 제한
+
+서버에서만 작동하는 코드를 만들기 위해서는 먼저 서버와 클라이언트를 구분해야 합니다. 다행히도 월드는 이 작업을 누워서 죽 먹기 급으로 쉽게 만들어 주는 boolean 필드가 있습니다.
+```java
+boolean isRemote = world.isRemote;
+```
+`isRemote`는, 이름만 봐도 아시겠지만, 가상 월드Remote World의 경우 `true`를, 실제 월드의 경우 `false`를 가집니다. 이 간단한 필드를 체크해주기만 하면 클라이언트, 혹은 서버 중 한 곳에서의 동작을 제어할 수 있습니다. 이 메소드를 우리의 타일엔티티의 `tick` 메소드에 적용시키면 다음과 같이 됩니다.
+```java
+@Override public void tick(){
+    if(!world.isRemote&&world.getGameTime()%20==0){
+        color = RNG.nextInt(0x1000000);
+    }
+}
+```
+그리고 아이템과 상호작용하는 코드도 잊지 맙시다. 어차피 아이템의 정보는 클라이언트로 전송해주면 되니, 굳이 클라이언트 측에서 정보를 손댈 이유는 없습니다.
+```java
+@Override public ActionResultType onBlockActivated(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit){
+    if(!world.isRemote){ // 새 코드
+        TileEntity te = world.getTileEntity(pos);
+        if(te instanceof RainbowFountainTileEntity){
+            RainbowFountainTileEntity rainbowFountain = ((RainbowFountainTileEntity)te);
+            ItemStack stack = player.getHeldItem(hand);
+            if(!stack.isEmpty()&&stack.getItem() instanceof IDyeableArmorItem){
+                IDyeableArmorItem i = (IDyeableArmorItem)stack.getItem();
+                i.setColor(stack, rainbowFountain.getColor());
+            }
+        }
+    }
+    return ActionResultType.SUCCESS;
+}
+```
+
+## 타일엔티티 정보 전송
+
+드디어 우리의 장난감 타일엔티티와 멍청한 그림판 그림 이야기가 하이라이트에 접어들었습니다. 이제 **서버의 타일엔티티의 정보를 클라이언트로 전송시키는 방법**에 대해 배울 시간입니다. 빠르게 끝내버리죠!
+
+타일엔티티 정보 전송을 담당하는 메소드는 타일엔티티에 있습니다. **두 종류나** 있습니다. 똑같은 것은 아니고 둘 다 다른 상황에서 사용됩니다. 하나 동일한 점은 둘 다 NBT 오브젝트를 기반으로 자료를 전송한다는 것입니다.
 
 # 부록
+
