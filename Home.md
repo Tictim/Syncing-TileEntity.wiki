@@ -150,5 +150,137 @@ boolean isRemote = world.isRemote;
 
 타일엔티티 정보 전송을 담당하는 메소드는 타일엔티티에 있습니다. **두 종류나** 있습니다. 똑같은 것은 아니고 둘 다 다른 상황에서 사용됩니다. 하나 동일한 점은 둘 다 NBT 오브젝트를 기반으로 자료를 전송한다는 것입니다.
 
+* `getUpdateTag`와 `handleUpdateTag`는 청크의 로딩 등의 상황에서 자동으로 전송되는 정보로, 타일엔티티의 ID, 좌표, Capability 데이터 등과 같은 내부 정보를 가지고 있습니다. 이 정보는 다른 여러 타입의 타일엔티티 정보와 함께 묶여 한 패킷으로 전송됩니다.
+* `getUpdatePacket`과 `onDataPacket`은 원하는 타이밍을 정하여 보낼 수 있으며, 보내는 정보는 `CompoundNBT` 타입인 한 자유롭게 넣을 수 있습니다. 이 데이터는 타일엔티티마다 별개의 패킷으로 전송됩니다.
+
+위 두 개(네 개?)의 메소드들은 둘 중에 고를 수 있는 옵션이나 같은 문제를 해결하는 서로 다른 옵션이 아닌, 상호 관계에 있는 기능들입니다. 타일엔티티 싱크를 구현할 때에도 위 둘을 모두 구현하여 사용하게 될 것입니다.
+
+### `getUpdateTag`와 `handleUpdateTag`
+```java
+public CompoundNBT getUpdateTag()
+public void handleUpdateTag(BlockState state, CompoundNBT nbt)
+```
+`getUpdateTag`와 `handleUpdateTag`는 청크의 로딩 등의 상황에서 자동으로 전송되는 정보입니다. `getUpdateTag`가 전송될 NBT 데이터를 정의하며, `handleUpdateTag`가 클라이언트 사이드에서 전달받은 데이터의 처리를 정의합니다.
+
+재정의되지 않았을 시 `getUpdateTag`는 `writeInternal`를 호출한 NBT를 반환하며, `handleUpdateTag`는 `this.read()`를 호출합니다.
+
+아래는 무지개 분수의 구현입니다.
+```java
+@Override public CompoundNBT getUpdateTag(){
+    CompoundNBT nbt = super.getUpdateTag();
+    nbt.putInt("color", color);
+    return nbt;
+}
+```
+`super.getUpdateTag()`의 결과값에 데이터를 추가하세요. 내부 데이터가 없으면 `handleUpdateTag`가 동작하지 않습니다.
+
+```java
+@Override public void handleUpdateTag(BlockState state, CompoundNBT nbt){
+    super.handleUpdateTag(state, nbt);
+    this.color = nbt.getInt("color");
+}
+```
+`handleUpdateTag`는 비교적 단순한 NBT 읽기를 수행합니다.
+
+### `getUpdatePacket`과 `onDataPacket`
+```java
+@Nullable public SUpdateTileEntityPacket getUpdatePacket()
+public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket pkt)
+```
+`getUpdatePacket`과 `onDataPacket`은 원하는 타이밍을 정하여 보낼 수 있는 정보입니다. `getUpdatePacket`은 전송될 패킷을 생성하며, `onDataPacket`은 전달받은 패킷을 핸들링합니다. `getUpdatePacket`에서 null을 반환할 경우 아무 데이터도 전송되지 않습니다.
+
+재정의하지 않았을 시 위 두 메소드는 아무 일도 하지 않습니다.
+
+패킷을 전송시키기 위해서는 먼저 월드에게 패킷 전송을 요청해야 합니다. 패킷 전송 요청은 다음 메소드 콜을 통해 처리됩니다.
+```java
+world.notifyBlockUpdate(BlockPos pos, BlockState newState, BlockState oldState, int flags)
+```
+위 메소드는 서버에서 호출되었을 경우 해당 타일엔티티에서 패킷을 생성하여 전송시키도록 합니다. `state` 값들은 블럭스테이트가 변하지 않았으니 같은 블럭스테이트를 넣어줘도 무방합니다. `flags` 값은 클라이언트에서 사용되며, 이 상황에서는 아무 값이나 넣어도 차이가 없습니다.
+
+위 메소드를 호출하도록 변경한 타일엔티티의 `tick` 코드입니다.
+```java
+@Override public void tick(){
+    if(!world.isRemote&&world.getGameTime()%20==0){
+        color = RNG.nextInt(0x1000000);
+        world.notifyBlockUpdate(pos, getBlockState(), getBlockState(), 0);
+    }
+}
+```
+
+패킷은 다음과 같이 생성할 수 있습니다.
+```java
+@Override public SUpdateTileEntityPacket getUpdatePacket(){
+    CompoundNBT nbt = new CompoundNBT();
+    nbt.putInt("color", color);
+    return new SUpdateTileEntityPacket(pos, 0, nbt);
+}
+```
+`SUpdateTileEntityPacket` 생성자의 첫 번째 인자는 `BlockPos`이며, 세 번째 인자는 NBT 데이터입니다.
+
+두 번째 데이터는 패킷의 타입을 지정합니다. 0의 경우 별 다른 일은 없습니다. 1을 입력할 경우 타일엔티티의 `read` 메소드를 호출해 줍니다. 2부터의 번호는 특정 바닐라 타일엔티티를 위해 정해진 넘버링이며, 모장 직원의 75%가 다형성의 ㄷ조차 모른다는 사실을 드러내는 강력한 증거입니다. *(고마워요 모장!)*
+
+```java
+@Override public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket pkt){
+    CompoundNBT nbt = pkt.getNbtCompound();
+    this.color = nbt.getInt("color");
+}
+```
+전달받은 패킷의 NBT 데이터는 패킷 인스턴스 내부에 존재합니다.
+
+패킷의 `read`를 호출하는 옵션을 이용해 `write`를 통해 쓰여진 NBT를 직접 전달하는 방식이 괜찮아 보일 수도 있지만, 이는 좋은 구현이 아닙니다. `read`와 `write`는 저장을 위해 쓰여지는 정보인 반면, 위 데이터는 통신에 사용되기 때문입니다. 패킷에 사용되는 데이터는 가급적이면 경량화시키는 것이 좋으며, `write`에서 전달되는 쓸모 없는 내부 정보와 클라이언트가 알 필요 없는 내용까지 포함시키는 것은 자원의 낭비입니다. 따라서 패킷 타입은 0으로 명시한 다음 `onDataPacket`에서 핸들링 방법을 명시하는 것이 좋습니다.
+
+이는 위 `getUpdateTag`를 직접 구현하는 것이 좋은 이유이기도 합니다. 비록 `handleUpdateTag`가 `read`를 호출하기는 해도, 패킷을 통해 전달되는 정보를 줄이는 것은 좋은 습관입니다. 또한 `getUpdateTag`는 일명 "죽은 청크(?)"를 만드는 장본인이기도 합니다. `getUpdateTag`로 반환된 정보는 청크 단위로 묶여서 하나의 거대한 패킷이 됩니다. 만약 이 패킷의 크기가 한계치를 초과하게 되면 해당 청크를 로드하려 하는 모든 플레이어를 뱉어내게 되며, 이는 해당 청크의 주변 지대 전체를 접근 불가능한 상태로 만들게 됩니다. 모드 마인크래프트를 너무 열정적으로 플레이하게 되면 한 번 쯤 겪게 되는 일 중 하나입니다. 다행히도 저는 매사에 열정적이지 못하기 때문에 위와 같은 대재앙을 겪은 적은 없습니다.
+
+이렇게 해서 타일엔티티의 수정본이 완성되었습니다. 한꺼번에 보자면 다음과 같습니다.
+```java
+public class RainbowFountainTileEntity extends TileEntity implements ITickableTileEntity{
+    private static final Random RNG = new Random();
+
+    private int color = 0xFFFFFF;
+
+    public RainbowFountainTileEntity(){
+        super(Contents.RAINBOW_FOUNTAIN_TE.get());
+    }
+
+    public int getColor(){
+        return color;
+    }
+
+    @Override public void tick(){
+        if(!world.isRemote&&world.getGameTime()%20==0){
+            color = RNG.nextInt(0x1000000);
+            world.notifyBlockUpdate(pos, getBlockState(), getBlockState(), 0);
+        }
+    }
+
+    @Override public CompoundNBT getUpdateTag(){
+        CompoundNBT nbt = super.getUpdateTag();
+        nbt.putInt("color", color);
+        return nbt;
+    }
+
+    @Override public void handleUpdateTag(BlockState state, CompoundNBT nbt){
+        super.handleUpdateTag(state, nbt);
+        this.color = nbt.getInt("color");
+    }
+
+    @Override public SUpdateTileEntityPacket getUpdatePacket(){
+        CompoundNBT nbt = new CompoundNBT();
+        nbt.putInt("color", color);
+        return new SUpdateTileEntityPacket(pos, 0, nbt);
+    }
+
+    @Override public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket pkt){
+        CompoundNBT nbt = pkt.getNbtCompound();
+        this.color = nbt.getInt("color");
+    }
+}
+```
+위 코드는 다음과 같이 작동합니다.
+
+[rainbow-fountain-fixed.gif]
+
+와!!!
+
 # 부록
 
