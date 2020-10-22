@@ -284,3 +284,24 @@ public class RainbowFountainTileEntity extends TileEntity implements ITickableTi
 
 # 부록
 
+강좌는 이것으로 끝났습니다. 하지만 강좌 안에 우리가 지나치고 간 부분이 하나 있는데... 바로 **아이템의 동기화**입니다. 우리는 아이템에 색을 입히는 코드를 서버사이드로 옮기기만 하고 색을 동기화하는 일에 대해서는 아무런 작업을 하지 않았지만, 기능 자체는 완벽하게 동작합니다.
+
+아무래도 우리가 놓치고 있는 부분이 있는 것 같군요. 색을 입히는 코드를 다시 한 번 봅시다.
+```java
+ItemStack stack = player.getHeldItem(hand);
+if(!stack.isEmpty()&&stack.getItem() instanceof IDyeableArmorItem){
+    IDyeableArmorItem i = (IDyeableArmorItem)stack.getItem();
+    i.setColor(stack, rainbowFountain.getColor());
+}
+```
+색을 입히는 내부 코드는 `IDyeableArmorItem` 인터페이스를 통해 처리됩니다. 해당 인터페이스의 `setColor` 메소드는 다음과 같이 구현되어 있습니다.
+```java
+default void setColor(ItemStack stack, int color) {
+    stack.getOrCreateChildTag("display").putInt("color", color);
+}
+```
+아이템의 색은 ItemStack 자체의 내부 NBT 데이터를 통해 저장됩니다. 그리고 **NBT 데이터의 변화는 자동으로 전송**되기 때문에, 우리는 아무런 처리를 해 줄 필요도 없습니다.
+
+하지만 ItemStack 또한 모든 정보가 전달되는 것은 아닙니다. Capability의 경우에는 동기화가 되지 않으며, 여러분이 정보를 전달하는 코드를 직접 작성해 주셔야 합니다. 사용할 수 있는 전송 포맷이 이미 존재했던 타일엔티티와 달리, 이 쪽은 인벤토리 변화를 감지하여 정해진 패킷을 보내는, "제대로 된" 코드를 작성해야 합니다. 이를 위해서는 한 플레이어의 인벤토리를 관리하는 리스너 인스턴스를 플레이어 로그인마다 생성하여 관리하는 형태의 시스템을 짜는 것이 편할 것입니다.
+
+자, 저도 여러분에게 아이템의 Capability를 동기화시키는 법에 대해서 가르쳐드리고 싶습니다만 본 강좌의 목적과는 거리가 멀며, 무엇보다 책의 여백이 부족하여 정확한 방법을 가르쳐드리기는 힘든 점 양해 부탁드립니다. 위 시스템은 인터넷 어딘가에서 이미 다른 여러 사람들이 구현해 놓은 예제가 있으니 알아서 찾아 보시기 바랍니다...포지포럼 어흠! Choonsterㅇ으흠!!
