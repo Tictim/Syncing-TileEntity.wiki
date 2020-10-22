@@ -61,7 +61,7 @@ public class RainbowFountainTileEntity extends TileEntity implements ITickableTi
 첫 번째 오류는 사진에서 보이듯이 **분수의 색과 실제 입혀지는 색이 전혀 일치하지 않는다**는 것입니다. 코드상에서는 분명 타일엔티티의 색을 그대로 가져왔는데, 어떻게 된 일일까요?
 퀵슬롯 UI를 자세히 보시면 색이 빠르게 두 번 입혀지는 것을 보실 수 있습니다. print문을 도배해서 디버깅해 보면 이는 분명해지는데, 색이 입혀지는 코드가 두 번 호출되는 것을 보실 수 있습니다. 색을 입히는 코드뿐만이 아닙니다. 타일엔티티 내부 업데이트 또한 두 번 호출됩니다.
 
-두 번째 오류는 사진에서는 보이지 않지만, 나갔다 들어오거나, 아이템을 어딘가로 옮기거나, 바닥으로 던지거나 하는 등 상호작용을 하면 가끔 아이템의 색깔이... 바뀝니다. 오싹하군요. 귀신의 소행일까요? 글쎄요 :)
+두 번째 오류는 사진에서는 보이지 않지만, 나갔다 들어오거나, 아이템을 어딘가로 옮기거나, 바닥으로 던지거나 하는 등 상호작용을 하면 가끔 아이템의 색깔이... *바뀝니다.* 오싹하군요. 귀신의 소행일까요? 글쎄요 :)
 
 개인적인 경험으로, 이런 식으로 절대 일어나서는 아니 될 것 같은 오류를 마주하게 된다면, 보통 원인은 기본적인 시스템에 대한 이해 부족에서 발생한 것으로 드러나게 됩니다. 여기서 여러분이 놓치고 있는 기본적인 시스템은... **서버**와 **클라이언트**의 상호관계입니다.
 
@@ -119,7 +119,7 @@ boolean isRemote = world.isRemote;
 `isRemote`는, 이름만 봐도 아시겠지만, 가상 월드Remote World의 경우 `true`를, 실제 월드의 경우 `false`를 가집니다. 이 간단한 필드를 체크해주기만 하면 클라이언트, 혹은 서버 중 한 곳에서의 동작을 제어할 수 있습니다. 이 메소드를 우리의 타일엔티티의 `tick` 메소드에 적용시키면 다음과 같이 됩니다.
 ```java
 @Override public void tick(){
-    if(!world.isRemote&&world.getGameTime()%20==0){
+    if(!world.isRemote&&world.getGameTime()%20==0){ // 새 코드, isRemote가 false일 때만 작업 수행
         color = RNG.nextInt(0x1000000);
     }
 }
@@ -129,7 +129,7 @@ boolean isRemote = world.isRemote;
 @Override public ActionResultType onBlockActivated(
         BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit
 ){
-    if(!world.isRemote){ // 새 코드
+    if(!world.isRemote){ // 새 코드, isRemote가 false일 때만 작업 수행
         TileEntity te = world.getTileEntity(pos);
         if(te instanceof RainbowFountainTileEntity){
             RainbowFountainTileEntity rainbowFountain = ((RainbowFountainTileEntity)te);
@@ -146,12 +146,12 @@ boolean isRemote = world.isRemote;
 
 ## 타일엔티티 정보 전송
 
-드디어 우리의 장난감 타일엔티티와 멍청한 그림판 그림 이야기가 하이라이트에 접어들었습니다. 이제 **서버의 타일엔티티의 정보를 클라이언트로 전송시키는 방법**에 대해 배울 시간입니다. 빠르게 끝내버리죠!
+드디어 우리는 멍청한 그림판 낙서와 함께하는 장난감 타일엔티티 이야기의 하이라이트에 접어들었습니다. 이제 **서버의 타일엔티티의 정보를 클라이언트로 전송시키는 방법**에 대해 배울 시간입니다. 빠르게 끝내버리죠!
 
 타일엔티티 정보 전송을 담당하는 메소드는 타일엔티티에 있습니다. **두 종류나** 있습니다. 똑같은 것은 아니고 둘 다 다른 상황에서 사용됩니다. 하나 동일한 점은 둘 다 NBT 오브젝트를 기반으로 자료를 전송한다는 것입니다.
 
-* `getUpdateTag`와 `handleUpdateTag`는 청크의 로딩 등의 상황에서 자동으로 전송되는 정보로, 타일엔티티의 ID, 좌표, Capability 데이터 등과 같은 내부 정보를 가지고 있습니다. 이 정보는 다른 여러 타입의 타일엔티티 정보와 함께 묶여 한 패킷으로 전송됩니다.
-* `getUpdatePacket`과 `onDataPacket`은 원하는 타이밍을 정하여 보낼 수 있으며, 보내는 정보는 `CompoundNBT` 타입인 한 자유롭게 넣을 수 있습니다. 이 데이터는 타일엔티티마다 별개의 패킷으로 전송됩니다.
+* `getUpdateTag`와 `handleUpdateTag`는 청크의 로딩 등의 상황에서 **자동으로 전송**되는 정보로, 타일엔티티의 ID, 좌표, Capability 데이터 등과 같은 내부 정보를 가지고 있습니다. 이 정보는 다른 여러 타입의 타일엔티티 정보와 함께 묶여 한 패킷으로 전송됩니다.
+* `getUpdatePacket`과 `onDataPacket`은 **원하는 타이밍을 정하여** 보낼 수 있으며, 보내는 정보는 `CompoundNBT` 타입인 한 자유롭게 넣을 수 있습니다. 이 데이터는 타일엔티티마다 별개의 패킷으로 전송됩니다.
 
 위 두 개(네 개?)의 메소드들은 둘 중에 고를 수 있는 옵션이나 같은 문제를 해결하는 서로 다른 옵션이 아닌, 상호 관계에 있는 기능들입니다. 타일엔티티 싱크를 구현할 때에도 위 둘을 모두 구현하여 사용하게 될 것입니다.
 
@@ -202,7 +202,9 @@ world.notifyBlockUpdate(BlockPos pos, BlockState newState, BlockState oldState, 
 @Override public void tick(){
     if(!world.isRemote&&world.getGameTime()%20==0){
         color = RNG.nextInt(0x1000000);
-        world.notifyBlockUpdate(pos, getBlockState(), getBlockState(), 0);
+        world.notifyBlockUpdate(pos, getBlockState(), getBlockState(), 0); // 새 코드
+            // color가 바뀐 직후에 world에 이 타일엔티티의 업데이트를 예약시킵니다.
+            // 만일 다른 곳에서 color를 바꾸는 행동을 한다면, 그 행동 이후에도 notifyBlockUpdate를 호출해 주어야 합니다.
     }
 }
 ```
@@ -227,9 +229,11 @@ world.notifyBlockUpdate(BlockPos pos, BlockState newState, BlockState oldState, 
 ```
 전달받은 패킷의 NBT 데이터는 패킷 인스턴스 내부에 존재합니다.
 
-패킷의 `read`를 호출하는 옵션을 이용해 `write`를 통해 쓰여진 NBT를 직접 전달하는 방식이 괜찮아 보일 수도 있지만, 이는 좋은 구현이 아닙니다. `read`와 `write`는 저장을 위해 쓰여지는 정보인 반면, 위 데이터는 통신에 사용되기 때문입니다. 패킷에 사용되는 데이터는 가급적이면 경량화시키는 것이 좋으며, `write`에서 전달되는 쓸모 없는 내부 정보와 클라이언트가 알 필요 없는 내용까지 포함시키는 것은 자원의 낭비입니다. 따라서 패킷 타입은 0으로 명시한 다음 `onDataPacket`에서 핸들링 방법을 명시하는 것이 좋습니다.
-
-이는 위 `getUpdateTag`를 직접 구현하는 것이 좋은 이유이기도 합니다. 비록 `handleUpdateTag`가 `read`를 호출하기는 해도, 패킷을 통해 전달되는 정보를 줄이는 것은 좋은 습관입니다. 또한 `getUpdateTag`는 일명 "죽은 청크(?)"를 만드는 장본인이기도 합니다. `getUpdateTag`로 반환된 정보는 청크 단위로 묶여서 하나의 거대한 패킷이 됩니다. 만약 이 패킷의 크기가 한계치를 초과하게 되면 해당 청크를 로드하려 하는 모든 플레이어를 뱉어내게 되며, 이는 해당 청크의 주변 지대 전체를 접근 불가능한 상태로 만들게 됩니다. 모드 마인크래프트를 너무 열정적으로 플레이하게 되면 한 번 쯤 겪게 되는 일 중 하나입니다. 다행히도 저는 매사에 열정적이지 못하기 때문에 위와 같은 대재앙을 겪은 적은 없습니다.
+> 패킷의 `read`를 호출하는 옵션을 이용해 `write`를 통해 쓰여진 NBT를 직접 전달하는 방식이 괜찮아 보일 수도 있지만, 이는 좋은 구현이 아닙니다. `read`와 `write`는 저장을 위해 쓰여지는 정보인 반면, 위 데이터는 통신에 사용되기 때문입니다. 패킷에 사용되는 데이터는 가급적이면 경량화시키는 것이 좋으며, `write`에서 전달되는 쓸모 없는 내부 정보와 클라이언트가 알 필요 없는 내용까지 포함시키는 것은 자원의 낭비입니다. 따라서 패킷 타입은 0으로 명시한 다음 `onDataPacket`에서 핸들링 방법을 명시하는 것이 좋습니다. 이는 위 `getUpdateTag`를 직접 구현하는 것이 좋은 이유이기도 합니다. 비록 `handleUpdateTag`가 `read`를 호출하기는 해도, 패킷을 통해 전달되는 정보를 줄이는 것은 좋은 습관입니다.
+> 
+> 또한 `getUpdateTag`는 일명 "죽은 청크(?)"를 만드는 장본인이기도 합니다. `getUpdateTag`로 반환된 정보는 청크 단위로 묶여서 하나의 거대한 패킷이 됩니다. 만약 이 패킷의 크기가 한계치를 초과하게 되면 해당 청크를 로드하려 하는 모든 플레이어를 뱉어내게 되며, 이는 해당 청크의 주변 지대 전체를 접근 불가능한 상태로 만들게 됩니다. 모드 마인크래프트를 너무 열정적으로 플레이하게 되면 한 번 쯤 겪게 되는 일 중 하나입니다.
+> 
+> 다행히도 저는 매사에 열정적이지 못한 남자이기 때문에 위와 같은 대재앙을 겪은 적은 없습니다.
 
 이렇게 해서 타일엔티티의 수정본이 완성되었습니다. 한꺼번에 보자면 다음과 같습니다.
 ```java
