@@ -6,7 +6,7 @@
 # 문제
 제대로 된 코드를 알기 위해서는 먼저 잘못된 코드가 무엇인지 또한 알아야 합니다. 이해를 돕기 위해 간단한 블럭을 하나 만들어봅시다: 이름하여 _무지개 분수!_
 
-[concept.png]
+![concept](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/concept.png)
 
 무지개 분수는 액체가 담긴 모양의 단일 블럭입니다. 액체의 색은 일정 주기마다 무작위 RGB 색으로 변합니다.
 염료로 색을 입힐 수 있는 아이템으로 상호작용할 시, 무지개 분수는 현재 분수의 색으로 아이템을 색칠합니다.
@@ -54,7 +54,7 @@ public class RainbowFountainTileEntity extends TileEntity implements ITickableTi
 
 ...일까요? 한 번 봅시다...
 
-[rainbow-fountain.gif]
+![rainbow fountain](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/rainbow-fountain.gif)
 
 색이 입혀지기는 하니 완전히 망가져 있는 것은 아니지만, 적어도 완성까지는 시간이 좀 걸릴 것 같군요. 위 예제는 큰 오류를 하나 가지고 있습니다. 조금 시간을 들여 조사한다면 한 개를 더해서요.
 
@@ -71,7 +71,7 @@ public class RainbowFountainTileEntity extends TileEntity implements ITickableTi
 
 아마 여러분에게는 몇 장의 사진이 도움이 될 것 같군요... 그래서 준비했습니다. 인류 역사상 아래 <모나리자>와 <아들을 잡아먹는 사투르누스> 다음으로 위대한 걸작을 말이죠.
 
-[server-client.png]
+![server and client](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/server-client.png)
 
 _(주의: 매우 단순화된 이미지!)_
 
@@ -79,7 +79,7 @@ _(주의: 매우 단순화된 이미지!)_
 
 위에서 발생한 오류는 싱글플레이어에서 일어나니, 서버-클라이언트 구조와는 관계가 없는게 아니냐고요? 관계 있고 말고요. 왜냐하면 **클라이언트도 예외가 아니기 때문이죠!**
 
-[server-client-2.png]
+!["server" and client](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/server-client-2.png)
 
 _(주의: 매우 단순화된 이미지!!!!!)_
 
@@ -93,7 +93,7 @@ _(주의: 매우 단순화된 이미지!!!!!)_
 
 우리들의 무지개 분수에 무슨 일이 일어났는지 이제 느낌이 오지 않나요? 아직 촉이 잘 오지 않는 분들은 다음 이미지를 보세요!
 
-[desync.png]
+![desync](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/desync.png)
 
 서버의 무지개 분수는 매 20틱마다 무작위로 색을 바꿉니다. 그리고 클라이언트의 무지개 분수도 매 20틱마다 무작위로 색을 바꿉니다. 클라이언트가 고른 무작위 색은 서버의 색과는 속눈썹 둘레만큼의 관계도 없을 뿐더러, 만일 서버의 tps에 변동이 생길 경우 타이밍마저 어긋나게 됩니다. _(뭐, tps 변동이 없어도 그렇게 정확한 것은 아니었습니다만)_ 렌더링은 가상 월드 환경에서만 이루어지기 때문에, 우리는 서버의 무지개 분수를 볼 수 없습니다. 이 상태에서 분수와 상호작용하게 된다면...
 
@@ -101,7 +101,7 @@ _(주의: 매우 단순화된 이미지!!!!!)_
 
 # 구현
 
-[sync.png]
+![sync](https://raw.githubusercontent.com/Tictim/Syncing-TileEntity/master/docs/sync.png)
 
 우리가 고쳐야 하는 부분은 두 가지입니다.
 
@@ -278,7 +278,7 @@ public class RainbowFountainTileEntity extends TileEntity implements ITickableTi
 ```
 위 코드는 다음과 같이 작동합니다.
 
-[rainbow-fountain-fixed.gif]
+![rainbow fountain (fixed)](https://github.com/Tictim/Syncing-TileEntity/blob/master/docs/rainbow-fountain-fixed.gif?raw=true)
 
 와!!!
 
